@@ -274,6 +274,11 @@ static void microvm_devices_init(MicrovmMachineState *mms)
     if (mms->isa_serial) {
         serial_hds_isa_init(isa_bus, 0, 1);
     }
+}
+
+static void microvm_firmware_init(MicrovmMachineState *mms)
+{
+    X86MachineState *x86ms = X86_MACHINE(mms);
 
     if (!x86ms->igvm) {
         const char *default_firmware = x86_machine_is_acpi_enabled(x86ms)
@@ -490,6 +495,14 @@ static void microvm_machine_state_init(MachineState *machine)
     qemu_add_machine_init_done_notifier(&mms->machine_done);
     mms->powerdown_req.notify = microvm_powerdown_req;
     qemu_register_powerdown_notifier(&mms->powerdown_req);
+
+    /*
+     * Firmware must be loaded (and, for confidential guests, its OVMF
+     * GUID table parsed) before microvm_memory_init() loads the kernel:
+     * x86_load_linux() relies on the firmware's OVMF table footer to
+     * locate the SEV kernel-hashes area via pc_system_ovmf_table_find().
+     */
+    microvm_firmware_init(mms);
 
     microvm_memory_init(mms);
 
